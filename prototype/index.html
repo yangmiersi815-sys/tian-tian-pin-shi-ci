@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>天天拼诗词 - 原型</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+      background: #faf8f5;
+      color: #2c2c2c;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1rem;
+    }
+
+    /* 标题 */
+    .header {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+    .header h1 {
+      font-size: 1.6rem;
+      color: #b5543e;
+      letter-spacing: 0.1em;
+    }
+    .header .subtitle {
+      font-size: 0.85rem;
+      color: #7a7570;
+      margin-top: 0.3rem;
+    }
+
+    /* 创作区域 */
+    .compose-area {
+      width: 100%;
+      max-width: 500px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.2rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      margin-bottom: 1rem;
+    }
+    .compose-area h3 {
+      font-size: 0.9rem;
+      color: #7a7570;
+      margin-bottom: 0.8rem;
+    }
+
+    /* 已完成的诗句 */
+    .poem-lines {
+      margin-bottom: 1rem;
+      min-height: 2rem;
+    }
+    .poem-line {
+      padding: 0.5rem 0;
+      border-bottom: 1px dashed #e5e0da;
+      font-size: 1.05rem;
+      line-height: 1.8;
+      color: #2c2c2c;
+    }
+    .poem-line:last-child {
+      border-bottom: none;
+    }
+    .poem-line .line-num {
+      color: #b5543e;
+      font-size: 0.8rem;
+      margin-right: 0.5rem;
+    }
+
+    /* 当前正在拼的句子 */
+    .current-line {
+      background: #f5f0ea;
+      border-radius: 8px;
+      padding: 0.8rem 1rem;
+      min-height: 3rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+      margin-bottom: 0.8rem;
+      border: 2px dashed #d9d3ca;
+    }
+    .current-line.empty::before {
+      content: '点击下方字词，开始拼第一句诗...';
+      color: #a09890;
+      font-size: 0.9rem;
+    }
+    .word-chip {
+      background: #b5543e;
+      color: #fff;
+      padding: 0.3rem 0.7rem;
+      border-radius: 6px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      user-select: none;
+    }
+    .word-chip:hover {
+      background: #9a4532;
+      transform: translateY(-1px);
+    }
+
+    /* 字词池 */
+    .word-pool {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.8rem;
+    }
+    .pool-word {
+      background: #fff;
+      border: 1.5px solid #d9d3ca;
+      color: #2c2c2c;
+      padding: 0.35rem 0.7rem;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      user-select: none;
+    }
+    .pool-word:hover {
+      border-color: #b5543e;
+      color: #b5543e;
+      transform: translateY(-1px);
+    }
+    .pool-word.used {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    /* 操作按钮 */
+    .actions {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: #5a7a6a;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: #4a6a5a;
+    }
+    .btn-primary:disabled {
+      background: #b0c4b8;
+      cursor: not-allowed;
+    }
+    .btn-secondary {
+      background: #e5e0da;
+      color: #5a5550;
+    }
+    .btn-secondary:hover {
+      background: #d5d0ca;
+    }
+    .btn-danger {
+      background: #e8ddd8;
+      color: #b5543e;
+    }
+    .btn-danger:hover {
+      background: #ddd0ca;
+    }
+
+    /* 点评弹窗 */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.4);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 1rem;
+    }
+    .modal-overlay.active {
+      display: flex;
+    }
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.5rem;
+      max-width: 450px;
+      width: 100%;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+    .modal h2 {
+      color: #b5543e;
+      font-size: 1.2rem;
+      margin-bottom: 1rem;
+      text-align: center;
+    }
+    .modal .poem-result {
+      background: #f5f0ea;
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      line-height: 2;
+    }
+    .modal .commentary {
+      background: #f8f5f0;
+      border-left: 3px solid #5a7a6a;
+      padding: 0.8rem 1rem;
+      margin-bottom: 1rem;
+      font-size: 0.95rem;
+      line-height: 1.7;
+      color: #3a3a3a;
+    }
+    .modal .feedback-btns {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+    .feedback-btn {
+      padding: 0.4rem 1.2rem;
+      border: 1.5px solid #d9d3ca;
+      background: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .feedback-btn:hover {
+      border-color: #b5543e;
+      color: #b5543e;
+    }
+    .feedback-btn.selected {
+      background: #b5543e;
+      color: #fff;
+      border-color: #b5543e;
+    }
+    .modal .btn-close {
+      width: 100%;
+      margin-top: 0.5rem;
+    }
+
+    /* 提示信息 */
+    .hint {
+      text-align: center;
+      color: #7a7570;
+      font-size: 0.8rem;
+      margin-top: 0.5rem;
+    }
+
+    /* 响应式 */
+    @media (max-width: 480px) {
+      .header h1 { font-size: 1.3rem; }
+      .compose-area { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>天天拼诗词</h1>
+    <p class="subtitle">从字词开始，拼出你的诗</p>
+  </div>
+
+  <div class="compose-area">
+    <h3>已完成的诗句</h3>
+    <div class="poem-lines" id="poemLines"></div>
+
+    <h3>正在拼这一句</h3>
+    <div class="current-line empty" id="currentLine"></div>
+
+    <h3>可选字词</h3>
+    <div class="word-pool" id="wordPool"></div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="btnFinishLine" disabled>完成这一句</button>
+      <button class="btn btn-secondary" id="btnUndo">撤销上一个字</button>
+      <button class="btn btn-danger" id="btnFinishPoem">结束创作</button>
+    </div>
+    <p class="hint">字词池仅在完成一整句后刷新</p>
+  </div>
+
+  <!-- 点评弹窗 -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <h2>创作完成</h2>
+      <div class="poem-result" id="poemResult"></div>
+      <div class="commentary" id="commentary"></div>
+      <p style="text-align:center;color:#7a7570;font-size:0.85rem;margin-bottom:0.5rem;">这个点评对你有帮助吗？</p>
+      <div class="feedback-btns">
+        <button class="feedback-btn" data-feedback="up">👍 有帮助</button>
+        <button class="feedback-btn" data-feedback="neutral">😐 一般</button>
+        <button class="feedback-btn" data-feedback="down">👎 没帮助</button>
+      </div>
+      <button class="btn btn-primary btn-close" id="btnCloseModal">开始新的创作</button>
+    </div>
+  </div>
+
+  <script>
+    // ========== 数据 ==========
+    // 初始字词池（按主题分组，随机选一组）
+    const wordThemes = {
+      nature: ['风', '雨', '云', '山', '水', '花', '月', '夜', '春', '秋', '叶', '光'],
+      emotion: ['梦', '心', '思', '念', '泪', '笑', '孤', '暖', '寂', '望', '归', '远'],
+      city: ['街', '灯', '窗', '路', '人', '城', '影', '声', '晨', '暮', '车', '楼'],
+      abstract: ['时', '空', '无', '有', '变', '静', '流', '深', '浅', '轻', '重', '明']
+    };
+
+    // 联想字词库（模拟大模型联想）
+    const associationMap = {
+      '风': ['吹', '起', '过', '中', '里', '的', '和', '与'],
+      '雨': ['落', '下', '声', '中', '后', '夜', '天', '滴'],
+      '云': ['飘', '散', '间', '上', '端', '外', '游', '走'],
+      '山': ['间', '上', '下', '前', '后', '远', '高', '青'],
+      '水': ['流', '中', '面', '边', '里', '波', '清', '深'],
+      '花': ['开', '落', '香', '间', '前', '后', '瓣', '影'],
+      '月': ['光', '下', '夜', '明', '圆', '缺', '升', '沉'],
+      '夜': ['深', '晚', '里', '空', '静', '长', '黑', '梦'],
+      '春': ['天', '风', '雨', '来', '去', '暖', '花', '绿'],
+      '秋': ['天', '风', '叶', '来', '去', '凉', '黄', '深'],
+      '叶': ['落', '飘', '间', '上', '下', '黄', '绿', '影'],
+      '光': ['明', '亮', '影', '中', '下', '照', '透', '洒'],
+      '梦': ['里', '中', '醒', '回', '想', '见', '追', '寻'],
+      '心': ['中', '里', '上', '跳', '静', '动', '痛', '暖'],
+      '思': ['念', '绪', '想', '量', '深', '远', '长', '沉'],
+      '念': ['想', '头', '中', '里', '旧', '深', '遥', '怀'],
+      '泪': ['流', '落', '干', '中', '眼', '痕', '湿', '尽'],
+      '笑': ['声', '容', '脸', '中', '开', '淡', '微', '轻'],
+      '孤': ['独', '单', '寂', '影', '立', '坐', '望', '行'],
+      '暖': ['阳', '风', '意', '心', '手', '怀', '光', '春'],
+      '寂': ['静', '寞', '夜', '空', '深', '长', '无声', '寥'],
+      '望': ['远', '见', '向', '着', '天', '月', '山', '海'],
+      '归': ['来', '去', '途', '路', '家', '心', '人', '雁'],
+      '远': ['方', '处', '山', '天', '望', '行', '去', '离'],
+      '街': ['边', '角', '头', '上', '灯', '人', '巷', '道'],
+      '灯': ['光', '下', '火', '影', '明', '暗', '亮', '红'],
+      '窗': ['外', '前', '下', '边', '影', '灯', '月', '雨'],
+      '路': ['上', '边', '前', '后', '远', '长', '尽', '头'],
+      '人': ['间', '生', '来', '去', '群', '独', '众', '影'],
+      '城': ['市', '中', '里', '外', '夜', '空', '楼', '灯'],
+      '影': ['子', '中', '里', '长', '短', '斜', '淡', '深'],
+      '声': ['音', '中', '里', '外', '大', '小', '静', '远'],
+      '晨': ['光', '雾', '露', '风', '曦', '晓', '早', '清'],
+      '暮': ['色', '晚', '阳', '霞', '归', '沉', '落', '昏'],
+      '车': ['流', '声', '上', '中', '影', '灯', '窗', '轮'],
+      '楼': ['上', '下', '间', '顶', '影', '灯', '窗', '群'],
+      '时': ['间', '光', '候', '刻', '流', '逝', '停', '转'],
+      '空': ['中', '间', '白', '无', '虚', '灵', '旷', '远'],
+      '无': ['声', '尽', '边', '穷', '限', '形', '空', '虚'],
+      '有': ['无', '时', '空', '限', '形', '意', '心', '生'],
+      '变': ['化', '迁', '动', '幻', '易', '改', '转', '移'],
+      '静': ['止', '默', '坐', '立', '夜', '深', '空', '寂'],
+      '流': ['水', '年', '光', '转', '逝', '动', '行', '走'],
+      '深': ['夜', '处', '沉', '远', '海', '渊', '秋', '冬'],
+      '浅': ['笑', '淡', '滩', '水', '痕', '印', '梦', '眠'],
+      '轻': ['声', '风', '步', '柔', '淡', '飘', '浮', '盈'],
+      '重': ['量', '叠', '叠', '负', '担', '沉', '深', '厚'],
+      '明': ['天', '亮', '月', '白', '清', '光', '知', '白']
+    };
+
+    // 模拟点评模板
+    const commentaries = [
+      '这首诗有一种{ mood }的氛围，字词之间的搭配很有新意。{ highlight }的意象用得恰到好处，让人感受到一种{ feeling }的情绪。',
+      '从{ word1 }到{ word2 }的过渡自然流畅，整首诗在{ theme }的基调上展开，读来令人{ reaction }。',
+      '诗句中{ word1 }与{ word2 }形成了有趣的呼应，营造出一种{ mood }的意境。这种拼贴方式让文字产生了意想不到的化学反应。',
+      '这首诗虽然简短，但{ word1 }一词用得很有力量。整体在{ theme }的主题下，传递出{ feeling }的感受。'
+    ];
+
+    const moods = ['宁静', '悠远', '朦胧', '清新', '深沉', '空灵', '温暖', '寂寥'];
+    const feelings = ['淡淡的忧伤', '平静的满足', '无尽的遐想', '温柔的思念', '孤独的美', '希望的光'];
+    const themes = ['自然', '时光', '情感', '城市', '梦境', '归途'];
+    const reactions = ['回味', '沉思', '微笑', '叹息', '向往', '宁静'];
+
+    // ========== 状态 ==========
+    let currentLineWords = [];
+    let poemLines = [];
+    let currentPool = [];
+    let usedWordsInPool = new Set();
+    let selectedFeedback = null;
+
+    // ========== DOM 元素 ==========
+    const poemLinesEl = document.getElementById('poemLines');
+    const currentLineEl = document.getElementById('currentLine');
+    const wordPoolEl = document.getElementById('wordPool');
+    const btnFinishLine = document.getElementById('btnFinishLine');
+    const btnUndo = document.getElementById('btnUndo');
+    const btnFinishPoem = document.getElementById('btnFinishPoem');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const poemResultEl = document.getElementById('poemResult');
+    const commentaryEl = document.getElementById('commentary');
+    const btnCloseModal = document.getElementById('btnCloseModal');
+
+    // ========== 初始化 ==========
+    function init() {
+      // 随机选择一个主题
+      const themeKeys = Object.keys(wordThemes);
+      const randomTheme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
+      currentPool = [...wordThemes[randomTheme]];
+      usedWordsInPool.clear();
+      renderPool();
+    }
+
+    // ========== 渲染字词池 ==========
+    function renderPool() {
+      wordPoolEl.innerHTML = '';
+      currentPool.forEach(word => {
+        const btn = document.createElement('span');
+        btn.className = 'pool-word' + (usedWordsInPool.has(word) ? ' used' : '');
+        btn.textContent = word;
+        btn.addEventListener('click', () => addWordToLine(word));
+        wordPoolEl.appendChild(btn);
+      });
+    }
+
+    // ========== 添加字到当前句 ==========
+    function addWordToLine(word) {
+      currentLineWords.push(word);
+      usedWordsInPool.add(word);
+      renderCurrentLine();
+      renderPool();
+      updateButtons();
+    }
+
+    // ========== 渲染当前句 ==========
+    function renderCurrentLine() {
+      currentLineEl.innerHTML = '';
+      if (currentLineWords.length === 0) {
+        currentLineEl.classList.add('empty');
+      } else {
+        currentLineEl.classList.remove('empty');
+        currentLineWords.forEach((word, index) => {
+          const chip = document.createElement('span');
+          chip.className = 'word-chip';
+          chip.textContent = word;
+          chip.addEventListener('click', () => removeWordFromLine(index));
+          currentLineEl.appendChild(chip);
+        });
+      }
+    }
+
+    // ========== 从当前句移除字 ==========
+    function removeWordFromLine(index) {
+      const removed = currentLineWords.splice(index, 1)[0];
+      usedWordsInPool.delete(removed);
+      renderCurrentLine();
+      renderPool();
+      updateButtons();
+    }
+
+    // ========== 撤销上一个字 ==========
+    function undoLastWord() {
+      if (currentLineWords.length === 0) return;
+      const removed = currentLineWords.pop();
+      usedWordsInPool.delete(removed);
+      renderCurrentLine();
+      renderPool();
+      updateButtons();
+    }
+
+    // ========== 完成当前句 ==========
+    function finishLine() {
+      if (currentLineWords.length === 0) return;
+      const lineText = currentLineWords.join('');
+      poemLines.push(lineText);
+      currentLineWords = [];
+      usedWordsInPool.clear();
+
+      renderPoemLines();
+      renderCurrentLine();
+
+      // 生成新的字词池（模拟大模型联想）
+      generateNewPool(lineText);
+      renderPool();
+      updateButtons();
+    }
+
+    // ========== 渲染已完成的诗句 ==========
+    function renderPoemLines() {
+      poemLinesEl.innerHTML = '';
+      poemLines.forEach((line, index) => {
+        const div = document.createElement('div');
+        div.className = 'poem-line';
+        div.innerHTML = `<span class="line-num">${index + 1}.</span>${line}`;
+        poemLinesEl.appendChild(div);
+      });
+    }
+
+    // ========== 模拟大模型联想生成新字词池 ==========
+    function generateNewPool(lastLine) {
+      const newPool = new Set();
+
+      // 从上一句中提取字，查找关联字
+      for (const char of lastLine) {
+        if (associationMap[char]) {
+          // 随机选 2-4 个关联字
+          const related = associationMap[char];
+          const count = 2 + Math.floor(Math.random() * 3);
+          const shuffled = [...related].sort(() => Math.random() - 0.5);
+          shuffled.slice(0, count).forEach(w => newPool.add(w));
+        }
+      }
+
+      // 如果关联字太少，补充一些随机字
+      if (newPool.size < 8) {
+        const allWords = Object.values(wordThemes).flat();
+        while (newPool.size < 10) {
+          newPool.add(allWords[Math.floor(Math.random() * allWords.length)]);
+        }
+      }
+
+      currentPool = Array.from(newPool).slice(0, 12);
+    }
+
+    // ========== 更新按钮状态 ==========
+    function updateButtons() {
+      btnFinishLine.disabled = currentLineWords.length === 0;
+      btnUndo.disabled = currentLineWords.length === 0;
+    }
+
+    // ========== 结束创作 ==========
+    function finishPoem() {
+      // 如果当前句有内容，先完成它
+      if (currentLineWords.length > 0) {
+        finishLine();
+      }
+
+      if (poemLines.length === 0) {
+        alert('还没有创作内容哦，先拼几句诗吧！');
+        return;
+      }
+
+      // 显示结果和点评
+      const fullPoem = poemLines.join('<br>');
+      poemResultEl.innerHTML = fullPoem;
+      commentaryEl.textContent = generateCommentary();
+
+      // 重置反馈选择
+      selectedFeedback = null;
+      document.querySelectorAll('.feedback-btn').forEach(btn => btn.classList.remove('selected'));
+
+      modalOverlay.classList.add('active');
+    }
+
+    // ========== 生成模拟点评 ==========
+    function generateCommentary() {
+      const template = commentaries[Math.floor(Math.random() * commentaries.length)];
+      const allWords = poemLines.join('').split('');
+      const word1 = allWords[Math.floor(Math.random() * allWords.length)];
+      const word2 = allWords[Math.floor(Math.random() * allWords.length)];
+
+      return template
+        .replace('{ mood }', moods[Math.floor(Math.random() * moods.length)])
+        .replace('{ feeling }', feelings[Math.floor(Math.random() * feelings.length)])
+        .replace('{ theme }', themes[Math.floor(Math.random() * themes.length)])
+        .replace('{ reaction }', reactions[Math.floor(Math.random() * reactions.length)])
+        .replace('{ highlight }', word1)
+        .replace(/{ word1 }/g, word1)
+        .replace(/{ word2 }/g, word2);
+    }
+
+    // ========== 关闭弹窗，重新开始 ==========
+    function closeModal() {
+      modalOverlay.classList.remove('active');
+      // 重置状态
+      poemLines = [];
+      currentLineWords = [];
+      usedWordsInPool.clear();
+      poemLinesEl.innerHTML = '';
+      renderCurrentLine();
+      init();
+      updateButtons();
+    }
+
+    // ========== 事件绑定 ==========
+    btnFinishLine.addEventListener('click', finishLine);
+    btnUndo.addEventListener('click', undoLastWord);
+    btnFinishPoem.addEventListener('click', finishPoem);
+    btnCloseModal.addEventListener('click', closeModal);
+
+    // 反馈按钮
+    document.querySelectorAll('.feedback-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.feedback-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedFeedback = btn.dataset.feedback;
+        console.log('用户反馈:', selectedFeedback);
+      });
+    });
+
+    // 点击遮罩关闭
+    modalOverlay.addEventListener('click', (e) => {
+      if (e.target === modalOverlay) closeModal();
+    });
+
+    // 启动
+    init();
+    updateButtons();
+  </script>
+</body>
+</html>
