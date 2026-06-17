@@ -481,9 +481,10 @@
       el.style.height = `calc(${step}% - ${CELL_GAP * step * 2}%)`;
     }
 
-    // ========== 拖拽交互（Pointer Events 兼容桌面 + 移动）============
+    // ========== 拖拽 + 点击（pointerdown 区分点击和拖拽）============
     function attachDragHandlers(el) {
       el.addEventListener('pointerdown', onPointerDown);
+      el.style.cursor = 'grab';
     }
 
     function onPointerDown(e) {
@@ -492,16 +493,18 @@
       const word = el.dataset.word;
       const r = parseInt(el.dataset.row, 10);
       const c = parseInt(el.dataset.col, 10);
-
       e.preventDefault();
-      isDragging = true;
       el.setPointerCapture(e.pointerId);
-      el.classList.add('dragging');
 
-      // 切到 position:fixed 跟随指针（不搬出原父节点，避免 DOM 抖动）
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let moved = false;
+      const DRAG_THRESHOLD = 5; // 小于 5px 视为点击
+
       const startRect = el.getBoundingClientRect();
       const offsetX = e.clientX - startRect.left;
       const offsetY = e.clientY - startRect.top;
+
       el.style.position = 'fixed';
       el.style.left = startRect.left + 'px';
       el.style.top = startRect.top + 'px';
@@ -509,15 +512,22 @@
       el.style.height = startRect.height + 'px';
 
       const move = (ev) => {
-        el.style.left = (ev.clientX - offsetX) + 'px';
-        el.style.top = (ev.clientY - offsetY) + 'px';
-        // 落点高亮（暂时屏蔽被拖元素自身的命中）
-        el.style.pointerEvents = 'none';
-        const target = document.elementFromPoint(ev.clientX, ev.clientY);
-        el.style.pointerEvents = '';
-        document.querySelectorAll('.current-line.drag-over').forEach(n => n.classList.remove('drag-over'));
-        if (target && target.closest('.current-line')) {
-          target.closest('.current-line').classList.add('drag-over');
+        const dx = Math.abs(ev.clientX - startX);
+        const dy = Math.abs(ev.clientY - startY);
+        if (!moved && (dx > DRAG_THRESHOLD || dy > DRAG_THRESHOLD)) {
+          moved = true;
+          el.classList.add('dragging');
+        }
+        if (moved) {
+          el.style.left = (ev.clientX - offsetX) + 'px';
+          el.style.top = (ev.clientY - offsetY) + 'px';
+          el.style.pointerEvents = 'none';
+          const target = document.elementFromPoint(ev.clientX, ev.clientY);
+          el.style.pointerEvents = '';
+          document.querySelectorAll('.current-line.drag-over').forEach(n => n.classList.remove('drag-over'));
+          if (target && target.closest('.current-line')) {
+            target.closest('.current-line').classList.add('drag-over');
+          }
         }
       };
 
@@ -526,30 +536,12 @@
         el.removeEventListener('pointerup', up);
         el.removeEventListener('pointercancel', up);
 
-        isDragging = false;
         el.classList.remove('dragging');
         document.querySelectorAll('.current-line.drag-over').forEach(n => n.classList.remove('drag-over'));
 
-        // 检测落点：屏蔽被拖元素自身
-        el.style.pointerEvents = 'none';
-        const target = document.elementFromPoint(ev.clientX, ev.clientY);
-        el.style.pointerEvents = '';
-        const dropped = !!(target && target.closest('.current-line'));
-
-        if (dropped) {
-          // 清掉临时定位样式，让 takeFromGrid 重新渲染（DOM 节点复用保证过渡自然）
-          el.style.transition = 'none';
-          el.style.position = '';
-          el.style.left = '';
-          el.style.top = '';
-          el.style.width = '';
-          el.style.height = '';
-          // 强制 reflow 后再恢复过渡
-          void el.offsetHeight;
-          el.style.transition = '';
-          takeFromGrid(r, c, word);
-        } else {
-          // 飞回原位：先关过渡，把元素瞬移回网格坐标，再开过渡
+        if (!moved) {
+          // 点击直接选词
+          // 先把元素还原到网格位置，再由 takeFromGrid 做重力处理
           el.style.transition = 'none';
           el.style.position = '';
           el.style.left = '';
@@ -559,6 +551,36 @@
           positionElement(el, r, c);
           void el.offsetHeight;
           requestAnimationFrame(() => { el.style.transition = ''; });
+          takeFromGrid(r, c, word);
+        } else {
+          // 拖拽释放：检测是否落在创作区
+          el.style.pointerEvents = 'none';
+          const target = document.elementFromPoint(ev.clientX, ev.clientY);
+          el.style.pointerEvents = '';
+          const dropped = !!(target && target.closest('.current-line'));
+
+          if (dropped) {
+            el.style.transition = 'none';
+            el.style.position = '';
+            el.style.left = '';
+            el.style.top = '';
+            el.style.width = '';
+            el.style.height = '';
+            void el.offsetHeight;
+            el.style.transition = '';
+            takeFromGrid(r, c, word);
+          } else {
+            // 回弹到原位置
+            el.style.transition = 'none';
+            el.style.position = '';
+            el.style.left = '';
+            el.style.top = '';
+            el.style.width = '';
+            el.style.height = '';
+            positionElement(el, r, c);
+            void el.offsetHeight;
+            requestAnimationFrame(() => { el.style.transition = ''; });
+          }
         }
       };
 
